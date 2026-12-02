@@ -485,6 +485,11 @@ function boot() {
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   document.addEventListener('pointerdown', () => P.sfx.on && P.sfx.ensure(), { once: true });
+  // Zoomen sperren: Zwei-Finger-Zoom (iOS), Strg + Mausrad / Touchpad, Strg + Plus/Minus/0
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0', 'Add', 'Subtract'].includes(e.key)) e.preventDefault(); });
 }
 P.bootApp = boot;
 })();
