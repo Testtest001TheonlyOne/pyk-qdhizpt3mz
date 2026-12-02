@@ -132,6 +132,7 @@ function renderRail() {
   const ikDone = KURS.reduce((n, ab) => n + ab.ichKann.filter(ik => ik.lektionen.every(id => S.done[id])).length, 0);
   const next = BADGES.find(b => !S.badges[b.id] && !['eule', 'frueh'].includes(b.id));
   $('#rail').innerHTML = `<div class="topstats">${statsHtml()}</div>
+    ${isStandalone() ? '' : `<button class="box" data-install style="display:flex;gap:14px;align-items:center;text-align:left;width:100%;background:var(--bg)"><span style="color:var(--green);font-size:34px">${icon('download')}</span><span><b style="font-size:17px">Pyko als App installieren</b><br><span class="sub">Am PC und auf dem Handy – auch offline</span></span></button>`}
     <div class="box"><h3>Tagesziel</h3><div style="display:flex;gap:14px;align-items:center">${icon('target', 'tg')}<div style="flex:1"><div style="font-weight:800;margin-bottom:6px">${today} / ${S.goal} XP heute</div><div class="bar gold"><i style="width:${pct}%"></i></div></div></div></div>
     <div class="box"><h3>Ich-kann-Liste</h3><div class="sub" style="margin-bottom:10px">${ikDone} von ${ikTotal} Feinzielen erreicht</div><div class="bar"><i style="width:${ikTotal ? ikDone / ikTotal * 100 : 0}%;background:var(--purple)"></i></div><button class="linkbtn" data-go="ichkann" style="margin-top:8px;padding-left:0">Liste ansehen</button></div>
     ${next ? `<div class="box"><h3>Nächstes Abzeichen</h3><div style="display:flex;gap:12px;align-items:center"><div style="font-size:34px">${next.em}</div><div><div style="font-weight:900">${esc(next.n)}</div><div class="sub">${esc(next.d)}</div></div></div></div>` : ''}
@@ -139,7 +140,7 @@ function renderRail() {
   $('#rail .tg').style.cssText = 'width:44px;height:44px;color:var(--red)';
 }
 P.refreshChrome = () => { renderSide(); renderRail(); const mb = $('.mobilebar'); if (mb) mb.innerHTML = mobileBarInner(); };
-const mobileBarInner = () => `<span style="font-weight:900;color:var(--green);font-size:20px">pyko</span><div style="display:flex;gap:4px">${statsHtml()}</div>`;
+const mobileBarInner = () => `<span style="display:flex;align-items:center;gap:8px"><span style="font-weight:900;color:var(--green);font-size:20px">pyko</span>${installBtn()}</span><div style="display:flex;gap:2px">${statsHtml()}</div>`;
 
 P.go = (v, opts = {}) => {
   view = v;
@@ -156,7 +157,8 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) { P.sfx.play('tap'); P.go(g.dataset.go); return; }
   const p = e.target.closest('[data-pop]');
-  if (p) { P.sfx.play('tap'); statPopup(p.dataset.pop); }
+  if (p) { P.sfx.play('tap'); statPopup(p.dataset.pop); return; }
+  if (e.target.closest('[data-install]')) { P.sfx.play('tap'); P.installHelp(); }
 });
 
 function statPopup(kind) {
@@ -349,14 +351,49 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 window.addEventListener('appinstalled', () => { installEvt = null; P.toast('Pyko wurde als App installiert 🎉'); });
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+P.isStandalone = isStandalone;
+/* Installations-Hilfe: echter Installieren-Dialog, wenn der Browser ihn anbietet – sonst passende Anleitung */
+P.installHelp = async () => {
+  if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (_) { } installEvt = null; P.refreshChrome(); return; }
+  const ua = navigator.userAgent;
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|TikTok|musical_ly|; wv\)|GSA\//i.test(ua);
+  const android = /Android/i.test(ua), ios = isIOS();
+  const link = location.href.split('#')[0];
+  let titel, steps;
+  if (inApp) {
+    titel = 'Erst im richtigen Browser öffnen';
+    steps = ios
+      ? ['Du bist im eingebauten Browser einer App (z. B. WhatsApp oder Instagram). Dort kann man nichts installieren.', 'Tippe auf <b>⋯</b> oder das <b>Kompass-Symbol</b> und wähle <b>„In Safari öffnen“</b> – oder kopiere den Link unten und füge ihn in Safari ein.', 'Dann: <b>Teilen</b> (Viereck mit Pfeil) → <b>„Zum Home-Bildschirm“</b>.']
+      : ['Du bist im eingebauten Browser einer App (z. B. WhatsApp oder Instagram). Dort kann man nichts installieren.', 'Tippe auf <b>⋮</b> und wähle <b>„In Chrome öffnen“</b> bzw. <b>„Im Browser öffnen“</b> – oder kopiere den Link unten und füge ihn in Chrome ein.', 'Dann: <b>⋮</b> → <b>„App installieren“</b> / <b>„Zum Startbildschirm hinzufügen“</b>.'];
+  } else if (ios) {
+    titel = 'Auf dem iPhone / iPad installieren';
+    steps = ['Öffne diese Seite in <b>Safari</b> (bei Chrome/Brave: Teilen-Menü geht ab iOS 16.4 auch).', 'Tippe unten auf <b>Teilen</b> (Viereck mit Pfeil nach oben).', 'Scrolle runter und tippe auf <b>„Zum Home-Bildschirm“</b>, dann <b>„Hinzufügen“</b>.', 'Pyko erscheint mit dem Schlangen-Icon auf deinem Home-Bildschirm.'];
+  } else if (android) {
+    const samsung = /SamsungBrowser/i.test(ua), firefox = /Firefox/i.test(ua);
+    titel = 'Auf dem Android-Handy installieren';
+    steps = samsung ? ['Tippe unten auf das Menü <b>≡</b>.', 'Wähle <b>„Seite hinzufügen zu“</b> → <b>„Startbildschirm“</b>.']
+      : firefox ? ['Tippe auf <b>⋮</b> (oben oder unten rechts).', 'Wähle <b>„Installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b>.']
+      : ['Tippe oben rechts auf <b>⋮</b>.', 'Wähle <b>„App installieren“</b> – oder, falls es das nicht gibt, <b>„Zum Startbildschirm hinzufügen“</b> → <b>„Installieren“</b>.', 'Falls nichts davon erscheint: Seite einmal neu laden und ein paar Sekunden warten.'];
+  } else {
+    titel = 'Am PC installieren';
+    steps = ['In Chrome, Edge oder Brave: rechts in der Adressleiste auf das <b>Installieren-Symbol</b> klicken – oder Menü <b>⋮</b> → <b>„Pyko installieren“</b>.', 'Fürs Handy: diesen Link aufs Handy schicken und dort öffnen.'];
+  }
+  const m = P.modal(`<div style="width:96px;margin:0 auto">${mascot('happy')}</div><h3>${titel}</h3>
+    <ol style="text-align:left;color:var(--ink);font-size:16px;padding-left:22px;margin:8px 0 14px">${steps.map(s => `<li style="margin:8px 0">${s}</li>`).join('')}</ol>
+    <div style="display:flex;gap:8px"><input class="field" readonly value="${esc(link)}" aria-label="Link zu Pyko" style="font-size:13px"><button class="btn blue small" data-a="copy">Kopieren</button></div>
+    <div class="acts"><button class="btn" data-close>Alles klar</button></div>`);
+  m.querySelector('[data-a="copy"]').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); } catch (_) { const i = m.querySelector('input'); i.select(); document.execCommand('copy'); }
+    P.toast('Link kopiert 📋');
+  });
+};
+const installBtn = () => isStandalone() ? '' : `<button class="instbtn" data-install title="Pyko als App installieren">${icon('download')}<span>App</span></button>`;
 function viewMehr(host) {
   const sw = (k, on) => `<button class="switch ${on ? 'on' : ''}" data-sw="${k}" role="switch" aria-checked="${on}"></button>`;
   host.innerHTML = `<div class="page"><h1>Mehr</h1>
     <h2>App</h2><div class="box">
       ${isStandalone() ? `<div style="display:flex;gap:12px;align-items:center">${icon('check')}<b>Pyko läuft als installierte App.</b></div>`
-      : installEvt ? `<div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>Pyko installieren</b><div class="sub">Startet wie ein eigenes Programm – auch offline.</div></div><button class="btn" id="inst">${icon('download')} App installieren</button></div>`
-      : isIOS() ? `<b>Auf dem iPhone/iPad installieren</b><ol style="margin:8px 0 0;padding-left:20px"><li>In <b>Safari</b> öffnen</li><li>Auf <b>Teilen</b> tippen (Viereck mit Pfeil)</li><li><b>„Zum Home-Bildschirm“</b> wählen</li></ol>`
-      : `<b>Installieren</b><div class="sub" style="margin-top:4px">Am PC: im Browser-Menü (⋮) auf „App installieren“ bzw. „Pyko installieren“ klicken – oder <code>installieren.ps1</code> ausführen.<br>Am Handy (Android): Chrome-Menü ⋮ → „App installieren“ / „Zum Startbildschirm hinzufügen“.</div>`}
+      : `<div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><b>Pyko installieren</b><div class="sub">Startet wie ein eigenes Programm – auch offline.</div></div><button class="btn" id="inst">${icon('download')} App installieren</button></div>`}
     </div>
     <h2>Einstellungen</h2><div class="box">
       <div class="setrow"><div><b>Soundeffekte</b><div class="d">Töne bei richtig, falsch und Erfolgen</div></div>${sw('sound', S.settings.sound)}</div>
@@ -373,7 +410,7 @@ function viewMehr(host) {
     <h2>Gefahrenzone</h2><div class="box"><div class="setrow" style="border:0;padding:0"><div><b>Fortschritt zurücksetzen</b><div class="d">Löscht XP, Streak, Lektionen und Abzeichen auf diesem Gerät.</div></div><button class="btn red small" id="reset">Zurücksetzen</button></div></div>
   </div>`;
   $('.am', host).style.cssText = 'width:64px;height:64px;flex:none';
-  $('#inst')?.addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (_) { } installEvt = null; P.go('mehr'); });
+  $('#inst')?.addEventListener('click', () => P.installHelp());
   $$('[data-sw]', host).forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.sw; S.settings[k] = !S.settings[k]; P.save();
     if (k === 'sound') { P.sfx.on = S.settings.sound; }

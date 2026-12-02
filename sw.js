@@ -1,6 +1,6 @@
 // Pyko Service Worker – macht die App komplett offline nutzbar.
 // Funktioniert lokal (localhost) und online in einem Unterordner (z. B. GitHub Pages).
-const VERSION = 'pyko-v1';
+const VERSION = 'pyko-v2';
 const BASE = new URL('./', self.registration.scope).href;
 const ASSETS = ['./', 'styles.css', 'minipy.js', 'pruefung.js', 'struktogramm.js', 'kurs-lf2.js', 'kurs-lf3.js', 'ui.js', 'app.js', 'lektion.js',
   'manifest.webmanifest', 'icon-48.png', 'icon-64.png', 'icon-96.png', 'icon-128.png', 'icon-192.png', 'icon-256.png', 'icon-512.png', 'icon-maskable-512.png']
